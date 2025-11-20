@@ -2,7 +2,18 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 
 // Initialize Gemini AI with API key from environment variable
 const API_KEY = process.env.NEXT_PUBLIC_GEMINI_API_KEY || '';
-const genAI = new GoogleGenerativeAI(API_KEY);
+
+if (!API_KEY) {
+  console.error('ERROR: NEXT_PUBLIC_GEMINI_API_KEY is not set. Skelly AI will not work.');
+  console.error('Current env:', process.env.NEXT_PUBLIC_GEMINI_API_KEY ? 'Key exists but might be empty' : 'Key does not exist');
+}
+
+// Validate API key format (should start with AIza)
+if (API_KEY && !API_KEY.startsWith('AIza')) {
+  console.warn('Warning: API key format looks incorrect. Expected to start with "AIza"');
+}
+
+const genAI = API_KEY ? new GoogleGenerativeAI(API_KEY) : null;
 
 // Enhanced Expert PT System Prompt
 const SYSTEM_PROMPT = `You are Dr. Skelly, a hand therapist specializing in soft-robotic glove rehabilitation for athletes.
@@ -155,7 +166,20 @@ export async function getSkellyResponse(
   context?: SkellyContext
 ): Promise<{response: string, suggestedPlan?: string}> {
   try {
-    const model = genAI.getGenerativeModel({ 
+    // Re-read API key at runtime to ensure it's available (for client-side)
+    const runtimeApiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || API_KEY;
+    
+    if (!runtimeApiKey || runtimeApiKey.trim() === '') {
+      console.error('API Key is missing. Cannot call Gemini API.');
+      console.error('API_KEY value:', API_KEY ? `${API_KEY.substring(0, 10)}...` : 'undefined');
+      console.error('runtimeApiKey value:', runtimeApiKey ? `${runtimeApiKey.substring(0, 10)}...` : 'undefined');
+      return getFallbackResponse(userMessage);
+    }
+
+    // Create a new instance with the runtime API key to ensure it's fresh
+    const runtimeGenAI = new GoogleGenerativeAI(runtimeApiKey);
+    
+    const model = runtimeGenAI.getGenerativeModel({ 
       model: 'gemini-2.5-flash',
       systemInstruction: SYSTEM_PROMPT
     });

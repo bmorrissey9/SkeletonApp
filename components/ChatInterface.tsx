@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChatMessage } from '@/types';
-import { getSkellyResponse, SkellyContext } from '@/lib/skellyAI';
+import { SkellyContext } from '@/lib/skellyAI';
 import MessageBubble from './MessageBubble';
 import { Send, Loader2 } from 'lucide-react';
 
@@ -67,12 +67,31 @@ export default function ChatInterface({ selectedPainArea = null, onPainAreaProce
         }
       }
 
-      const { response, suggestedPlan } = await getSkellyResponse(input.trim(), history, context);
+      // Call the API route instead of direct function call
+      const apiResponse = await fetch('/api/skelly', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userMessage: input.trim(),
+          conversationHistory: history,
+          context,
+        }),
+      });
+
+      if (!apiResponse.ok) {
+        const errorData = await apiResponse.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to get response from server');
+      }
+
+      const data = await apiResponse.json();
+      const { response: aiResponse, suggestedPlan } = data;
 
       const assistantMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: response,
+        content: aiResponse,
         timestamp: new Date(),
         suggestedPlan,
       };
